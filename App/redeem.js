@@ -1,108 +1,31 @@
 import * as React from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
-import { Card, CardItem, Text, Button, Left, Body, Right } from 'native-base';
-import { Dimensions } from 'react-native';
-import { Image } from 'react-native';
+import { Button, Card, Text } from 'react-native-paper';
+
+const offers = [
+  { name: 'McDonalds', deal: '15% Off Your Next Order', points: 10, image: require('./assets/mcdonalds.png') },
+  { name: 'Chipotle', deal: '20% Off Your Next Order', points: 20, image: require('./assets/chipotle.gif') },
+  { name: 'Taco Bell', deal: 'One Free Taco', points: 40, image: require('./assets/taco-bell.jpg') },
+  { name: 'Subway', deal: '1 Free Six Inch', points: 50, image: require('./assets/subway.jpeg') },
+];
 
 export default class Redeem extends React.Component {
   render() {
     return (
         <ScrollView style={styles.container}>
-          <Card style={styles.card}>
-            <CardItem>
-              <Left>
-                <Body>
-                <Text>McDonalds</Text>
-                <Text note>15% Off Your Next Order</Text>
-                </Body>
-              </Left>
-              <Right>
-                <Text>10 Points</Text>
-              </Right>
-            </CardItem>
-            <CardItem cardBody>
-              <Image source={require('./assets/mcdonalds.png')} style={{height: 200, width: null, flex: 1}}/>
-            </CardItem>
-            <CardItem>
-              <Body>
-              <Button transparent>
-                <Text>REDEEM</Text>
-              </Button>
-              </Body>
-            </CardItem>
-          </Card>
-
-          <Card style={styles.card}>
-            <CardItem>
-              <Left>
-                <Body>
-                <Text>Chipotle</Text>
-                <Text note>20% Off Your Next Order</Text>
-                </Body>
-              </Left>
-              <Right>
-                <Text>20 Points</Text>
-              </Right>
-            </CardItem>
-            <CardItem cardBody>
-              <Image source={require('./assets/chipotle.gif')} style={{height: 200, width: null, flex: 1}}/>
-            </CardItem>
-            <CardItem>
-              <Body>
-              <Button transparent>
-                <Text>REDEEM</Text>
-              </Button>
-              </Body>
-            </CardItem>
-          </Card>
-
-          <Card style={styles.card}>
-            <CardItem>
-              <Left>
-                <Body>
-                <Text>Taco Bell</Text>
-                <Text note>One Free Taco</Text>
-                </Body>
-              </Left>
-              <Right>
-                <Text>40 Points</Text>
-              </Right>
-            </CardItem>
-            <CardItem cardBody>
-              <Image source={require('./assets/taco-bell.jpg')} style={{height: 200, width: null, flex: 1}}/>
-            </CardItem>
-            <CardItem>
-              <Body>
-              <Button transparent>
-                <Text>REDEEM</Text>
-              </Button>
-              </Body>
-            </CardItem>
-          </Card>
-
-          <Card style={styles.card}>
-            <CardItem>
-              <Left>
-                <Body>
-                <Text>Subway</Text>
-                <Text note>1 Free Six Inch</Text>
-                </Body>
-              </Left>
-              <Right>
-                <Text>50 Points</Text>
-              </Right>
-            </CardItem>
-            <CardItem cardBody>
-              <Image source={require('./assets/subway.jpeg')} style={{height: 200, width: null, flex: 1}}/>
-            </CardItem>
-            <CardItem>
-              <Body>
-              <Button transparent>
-                <Text>REDEEM</Text>
-              </Button>
-              </Body>
-            </CardItem>
-          </Card>
+          {offers.map((offer) => (
+            <Card key={offer.name} style={styles.card}>
+              <Card.Title
+                title={offer.name}
+                subtitle={offer.deal}
+                right={() => <Text style={styles.points}>{offer.points} Points</Text>}
+              />
+              <Card.Cover source={offer.image} style={styles.image} />
+              <Card.Actions>
+                <Button mode="text">REDEEM</Button>
+              </Card.Actions>
+            </Card>
+          ))}
         </ScrollView>
     );
   }
@@ -116,6 +39,12 @@ const styles = StyleSheet.create({
     paddingBottom: 16
   },
   card: {
-    //width: Dimensions.get('window').width - 16,
+    marginTop: 8,
+  },
+  image: {
+    height: 200,
+  },
+  points: {
+    marginRight: 16,
   }
 });
