@@ -1,17 +1,10 @@
 import * as React from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Container, Button, Text, Header, Left, Body, Right, Title, Form, Input, Item } from 'native-base';
-import { Constants, Alert } from 'expo';
-import { BarCodeScanner, Permissions } from 'expo';
+import { Text } from 'react-native-paper';
+import { Camera, CameraView } from 'expo-camera';
+import { onValue, ref, set } from 'firebase/database';
 
-// You can import from local files
-import AssetExample from './components/AssetExample';
-
-// or any pure javascript modules available in npm
-import BarChart from './components/BarChart'
-
-import { Dimensions } from 'react-native';
-import firebase from "./firebase.js";
+import { db } from "./firebase.js";
 
 
 export default class User extends React.Component {
@@ -38,7 +31,7 @@ export default class User extends React.Component {
     if(this.props.scanInitial) {
       this.handleBarCodeScanned();
     }
-    const { status } = await Permissions.askAsync(Permissions.CAMERA);
+    const { status } = await Camera.requestCameraPermissionsAsync();
     this.setState({ hasCameraPermission: status === 'granted' });
   }
 
@@ -48,8 +41,8 @@ export default class User extends React.Component {
 
     this.setState({scanned: true})
     // TODO: check bar code
-    firebase.database().ref('inProgress').set({status: 1, user: this.props.user.uid})
-    this.unsub = firebase.database().ref("inProgress").on('value', (snapshot) => {
+    set(ref(db, 'inProgress'), {status: 1, user: this.props.user.uid})
+    this.unsub = onValue(ref(db, "inProgress"), (snapshot) => {
       try{
         let val = snapshot.val();
         if(val.status === 0){
@@ -77,7 +70,7 @@ export default class User extends React.Component {
         //ignore
       }
     });
-    
+
   }
 
   componentWillUnmount() {
@@ -98,8 +91,9 @@ export default class User extends React.Component {
     } else if (hasCameraPermission === false) {
       view = <Text>No access to camera</Text>;
     } else {
-      view = <BarCodeScanner
-          onBarCodeScanned={this.handleBarCodeScanned}
+      view = <CameraView
+          facing="back"
+          onBarcodeScanned={this.handleBarCodeScanned}
           style={StyleSheet.absoluteFill}
       />
     }

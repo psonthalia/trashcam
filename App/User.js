@@ -1,33 +1,10 @@
 import * as React from 'react';
-import { View, StyleSheet, ScrollView} from 'react-native';
-import {
-  Container,
-  Button,
-  Text,
-  Header,
-  Left,
-  Body,
-  Right,
-  Title,
-  Form,
-  Input,
-  Item,
-  ListItem,
-  List
-} from 'native-base';
-import sms from 'react-native-sms-linking'
-import { Constants } from 'expo';
-import { BarCodeScanner, Permissions } from 'expo';
-import Redeem from './redeem.js';
-// You can import from local files
-import AssetExample from './components/AssetExample';
+import { View, StyleSheet, ScrollView, Dimensions, Linking } from 'react-native';
+import { Button, Divider, Text } from 'react-native-paper';
+import { get, onValue, ref } from 'firebase/database';
 
-// or any pure javascript modules available in npm
 import BarChart from './components/BarChart'
-
-import { Dimensions } from 'react-native';
-import firebase from "./firebase.js";
-
+import { db } from "./firebase.js";
 
 export default class User extends React.Component {
   state = {
@@ -47,12 +24,14 @@ export default class User extends React.Component {
       allPlayers: []
   }
 
-  async componentDidMount() {
+  unsub = null;
+
+  componentDidMount() {
     let thisUID =  this.props.user.uid;
-    firebase.database().ref(thisUID).on('value', (snapshot) => {
-      const numTrash = snapshot.child('Trash').numChildren()
-      const numRecycle = snapshot.child('Recycling').numChildren()
-      const numCompost = snapshot.child('Compost').numChildren()
+    this.unsub = onValue(ref(db, thisUID), (snapshot) => {
+      const numTrash = snapshot.child('Trash').size
+      const numRecycle = snapshot.child('Recycling').size
+      const numCompost = snapshot.child('Compost').size
       this.setState({
         data: {
           labels: ['Trash', 'Recycling', 'Compost'],
@@ -69,13 +48,13 @@ export default class User extends React.Component {
       });
     });
 
-    firebase.database().ref("/").once('value', (snapshot) => {
+    get(ref(db, "/")).then((snapshot) => {
       let allPlayers = [];
       snapshot.forEach((child) => {
         if (child.key !== "TestData" && child.key !== "inProgress") {
-          const numTrash = child.child('Trash').numChildren();
-          const numRecycle = child.child('Recycling').numChildren();
-          const numCompost = child.child('Compost').numChildren();
+          const numTrash = child.child('Trash').size;
+          const numRecycle = child.child('Recycling').size;
+          const numCompost = child.child('Compost').size;
 
           let pointTotal = 5*numRecycle + 2*numCompost + numTrash;
           let name = child.child("name").val();
@@ -90,6 +69,13 @@ export default class User extends React.Component {
       allPlayers.sort(this.sortFunc);
       this.setState({allPlayers: allPlayers})
     });
+  }
+
+  componentWillUnmount() {
+    if (this.unsub) {
+      this.unsub();
+      this.unsub = null;
+    }
   }
 
   sortFunc(a, b) {
@@ -110,7 +96,7 @@ export default class User extends React.Component {
   }
 
   onHelpPress = () => {
-    sms('2053015769').catch(console.error)
+    Linking.openURL('sms:2053015769').catch(console.error)
   }
 
   render() {
@@ -137,24 +123,25 @@ export default class User extends React.Component {
               {this.state.points} points
           </Text>
           <Text style={styles.leaderBoardText}>Leader Board</Text>
-          <List style={styles.list}>
+          <View style={styles.list}>
               {this.state.allPlayers.map((item, index) =>
-                  <ListItem key={item[0]}>
+                  <View key={item[0]}>
                       <View style={styles.listitem}>
                           {item[1] && item[0] ? (<>
                             <Text>{(index+1).toString() + ". " + item[1].toString()}</Text>
                             <Text>{item[0].toString() + " Pts"}</Text></>) : null}
 
                       </View>
-                  </ListItem>
+                      <Divider />
+                  </View>
               )}
-          </List>
+          </View>
 
           <View style={styles.buttonHolder}>
-              <Button style={styles.scanButton} onPress={this.onScanPress}><Text>Scan Barcode</Text></Button>
-              <Button style={styles.scanButton} onPress={this.onRedeemPress}><Text>Redeem</Text></Button>
+              <Button mode="contained" style={styles.scanButton} onPress={this.onScanPress}>Scan Barcode</Button>
+              <Button mode="contained" style={styles.scanButton} onPress={this.onRedeemPress}>Redeem</Button>
           </View>
-          <Button small info style={styles.helpButton} onPress={this.onHelpPress}><Text>Need Help?</Text></Button>
+          <Button compact mode="contained-tonal" style={styles.helpButton} onPress={this.onHelpPress}>Need Help?</Button>
       </ScrollView>
     );
   }
@@ -199,7 +186,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center'
   },
   listitem: {
-    flex: 1,
+    paddingVertical: 12,
     flexDirection: 'row',
     justifyContent: 'space-between'
   }

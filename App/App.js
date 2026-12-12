@@ -1,29 +1,37 @@
-import firebase from './firebase.js';
+import { auth, db } from './firebase.js';
 import React, { Component } from 'react';
-import { TextInput, View, Alert, StyleSheet, BackHandler } from 'react-native';
-import { Constants } from 'expo';
-
-import { Container, Button, Text, Header, Left, Body, Right, Title, Form, Input, Item, Icon} from 'native-base';
-
-import { Font, Linking } from 'expo';
+import { View, StyleSheet, BackHandler, LogBox } from 'react-native';
+import { Appbar, Button, PaperProvider, TextInput } from 'react-native-paper';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import * as Linking from 'expo-linking';
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth';
+import { ref, update } from 'firebase/database';
 
 import User from './User.js'
 import Redeem from './redeem.js';
 import BarcodeScanner from './BarcodeScanner'
 
+LogBox.ignoreAllLogs();
+
 export default class App extends Component {
   constructor(props) {
     super(props);
     this.unsubscriber = null;
+    this.linkSubscription = null;
+    this.backSubscription = null;
     this.state = {
-      user: null, 
-      inputEmail: '', 
-      inputPassword: '', 
-      isReady: false, 
+      user: null,
+      inputEmail: '',
+      inputPassword: '',
       scanInitial: false,
       page: 'user'
     };
-    console.disableYellowBox = true;
   }
 
   login = () => {
@@ -38,7 +46,7 @@ export default class App extends Component {
       return;
     }
     // Sign in with email and pass.
-    firebase.auth().signInWithEmailAndPassword(email, password).catch(function(error) {
+    signInWithEmailAndPassword(auth, email, password).catch(function(error) {
       // Handle Errors here.
       var errorCode = error.code;
       var errorMessage = error.message;
@@ -63,7 +71,7 @@ export default class App extends Component {
         return;
       }
       // Sign in with email and pass.
-      firebase.auth().createUserWithEmailAndPassword(email, password).catch(function(error) {
+      createUserWithEmailAndPassword(auth, email, password).catch(function(error) {
         // Handle Errors here.
         var errorCode = error.code;
         var errorMessage = error.message;
@@ -76,31 +84,23 @@ export default class App extends Component {
       });
   }
 
-  async componentWillMount() {
-    await Font.loadAsync({
-      'Roboto': require('native-base/Fonts/Roboto.ttf'),
-      'Roboto_medium': require('native-base/Fonts/Roboto_medium.ttf'),
-      'Ionicons': require("@expo/vector-icons/fonts/Ionicons.ttf")
-    });
-    this.setState({ isReady: true });
-  }
-
-  async componentDidMount(){
-    BackHandler.addEventListener('hardwareBackPress', this.onBackPressed);
-    this.unsubscriber = firebase.auth().onAuthStateChanged((user) => {
+  componentDidMount(){
+    this.backSubscription = BackHandler.addEventListener('hardwareBackPress', this.onBackPressed);
+    this.unsubscriber = onAuthStateChanged(auth, (user) => {
       if(user) {
         this.setState({user});
         const handleUrl = (url) => {
-          let { path, queryParams } = Expo.Linking.parse(url);
-          //alert(JSON.stringify(queryParams))
-          if(Object.keys(queryParams).length != 0){
+          if (!url) return;
+          let { queryParams } = Linking.parse(url);
+          if(queryParams && Object.keys(queryParams).length != 0){
             this.setState({scanInitial: true})
             this.navigate('scanner')
           }
         };
         Linking.getInitialURL().then(handleUrl)
-        Linking.addEventListener('url', handleUrl)
-        firebase.database().ref(user.uid).update({"name": user.email.substring(0, user.email.indexOf("@"))}).then();
+        if (this.linkSubscription) this.linkSubscription.remove();
+        this.linkSubscription = Linking.addEventListener('url', ({ url }) => handleUrl(url))
+        update(ref(db, user.uid), {"name": user.email.substring(0, user.email.indexOf("@"))});
       } else {
         this.setState({user: null});
       }
@@ -111,10 +111,16 @@ export default class App extends Component {
     if (this.unsubscriber) {
       this.unsubscriber();
     }
+    if (this.linkSubscription) {
+      this.linkSubscription.remove();
+    }
+    if (this.backSubscription) {
+      this.backSubscription.remove();
+    }
   }
 
   onSignoutPressed = () => {
-    firebase.auth().signOut();
+    signOut(auth);
   }
 
   onBackPressed = () => {
@@ -122,6 +128,7 @@ export default class App extends Component {
       this.navigate('user')
       return true
     }
+    return false
   }
 
   navigate = (page) => {
@@ -131,7 +138,7 @@ export default class App extends Component {
     }
   }
 
-  render() { 
+  render() {
     let view;
     if(this.state.user){
       switch(this.state.page){
@@ -148,78 +155,71 @@ export default class App extends Component {
       }
     } else {
       view = (<View style={styles.container}>
-        <Form>
-          <Item>
-            <Input 
-              placeholder="Email" 
-              autoComplete="email"
-              onChangeText={(inputEmail) => this.setState({inputEmail})}
-            />
-          </Item>
-          <Item last>
-            <Input 
-              secureTextEntry
-              placeholder="Password" 
-              onChangeText={(inputPassword) => this.setState({inputPassword})}/>
-          </Item>
-        </Form>
+        <TextInput
+          style={styles.input}
+          placeholder="Email"
+          autoComplete="email"
+          autoCapitalize="none"
+          keyboardType="email-address"
+          onChangeText={(inputEmail) => this.setState({inputEmail})}
+        />
+        <TextInput
+          style={styles.input}
+          secureTextEntry
+          placeholder="Password"
+          onChangeText={(inputPassword) => this.setState({inputPassword})}/>
 
         <View style={styles.buttonContainer}>
           <Button
+            mode="contained"
             style={styles.button}
-            onPress= {this.login}
-            color="#841584">
-            <Text>Login</Text>
+            onPress= {this.login}>
+            Login
           </Button>
 
           <Button
+            mode="contained"
             style={styles.button}
-            onPress= {this.signUp}
-            color="#841584">
-            <Text>Sign Up</Text>
+            onPress= {this.signUp}>
+            Sign Up
           </Button>
         </View>
       </View>);
     }
 
     return (
-      this.state.isReady ? 
-      <Container>
-        <Header>
-          <Left>
+      <SafeAreaProvider>
+        <PaperProvider>
+          <StatusBar style="light" />
+          <Appbar.Header style={styles.header}>
             {this.state.user && this.state.page !== 'user' ? (
-                <Button transparent onPress={this.onBackPressed}>
-                  <Icon name='arrow-back' />
-                </Button>) : null}
-          </Left>
-          <Body>
-            <Title>Trash Cam</Title>
-          </Body>
-          <Right>
+                <Appbar.BackAction color="#fff" onPress={this.onBackPressed} />) : null}
+            <Appbar.Content title="Trash Cam" color="#fff" />
             {this.state.user ? (
-                <Button transparent onPress={this.onSignoutPressed}>
-                  <Icon name='exit' />
-                </Button>) : null}
-          </Right>
-        </Header>
-        {view}
-      </Container>
-      : <Expo.AppLoading />
+                <Appbar.Action icon="exit-to-app" color="#fff" onPress={this.onSignoutPressed} />) : null}
+          </Appbar.Header>
+          {view}
+        </PaperProvider>
+      </SafeAreaProvider>
     );
   }
 }
 
 const styles = StyleSheet.create({
+  header: {
+    backgroundColor: '#000000',
+  },
   container: {
     flex: 1,
-    paddingTop: Constants.statusBarHeight,
     padding: 8,
+  },
+  input: {
+    marginBottom: 8,
   },
   button: {
     margin: 16
   },
   buttonContainer: {
-    flex: 1,
     flexDirection: "row",
     justifyContent: "center"
   }
