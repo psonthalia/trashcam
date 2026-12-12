@@ -1,4 +1,5 @@
-import firebase from 'firebase'
+import firebase from 'firebase/compat/app';
+import 'firebase/compat/database';
 
 var config = {
   apiKey: "AIzaSyAts8T6yp3e1J1hhNO2WiHXqi_meioNY4g",
